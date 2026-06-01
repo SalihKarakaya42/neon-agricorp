@@ -134,7 +134,7 @@ const ContractSystem: React.FC<ContractSystemProps> = ({ userId, inventory, curr
       onNotification(`Sözleşme tamamlandı! +${activeContract.rewardCredits}₿ +${activeContract.rewardExp} EXP`, 'success');
     };
 
-    const result = await syncWithServer('contract-validate', {
+    await syncWithServer('contract-validate', {
       userId,
       contractId: activeContract.id,
       requiredItems: activeContract.requiredItems,

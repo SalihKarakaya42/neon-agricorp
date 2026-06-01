@@ -25,6 +25,9 @@ export async function syncWithServer<T = unknown>(
 
     if (error) {
       console.error(`Server sync failed for ${action}:`, error);
+      if ('context' in error && (error as { context: Response }).context instanceof Response) {
+        (error as { context: Response }).context.text().then(t => console.error(`Server response body:`, t));
+      }
       return { success: false, error: error.message };
     }
 

@@ -93,6 +93,18 @@ export interface Translations {
     potentialEffect: string;
     none: string;
     left: string;
+    desc: {
+      radiation: string;
+      pipeburst: string;
+      hacker: string;
+      fire: string;
+      overload: string;
+      strike: string;
+      blackmarket: string;
+      condensation: string;
+      powersurge: string;
+      supplydrop: string;
+    };
   };
   prestige: {
     title: string;
@@ -132,6 +144,9 @@ export interface Translations {
     contracts: string;
     districts: string;
     system: string;
+  };
+  notification: {
+    clickToView: string;
   };
   resourceLabels: {
     [key: string]: string;

@@ -4,17 +4,17 @@
     "type": "split",
     "children": [
       {
-        "id": "3a3efaf44b1df5a1",
+        "id": "1eba7f9570d571d3",
         "type": "tabs",
         "children": [
           {
-            "id": "c3326a05248665d0",
+            "id": "33ec450f3891e50c",
             "type": "leaf",
             "state": {
-              "type": "graph",
+              "type": "empty",
               "state": {},
-              "icon": "lucide-git-fork",
-              "title": "Grafik Görünümü"
+              "icon": "lucide-file",
+              "title": "Yeni sekme"
             }
           }
         ]
@@ -179,22 +179,27 @@
       "bases:Yeni taban oluştur": false
     }
   },
-  "active": "c3326a05248665d0",
+  "active": "33ec450f3891e50c",
   "lastOpenFiles": [
+    "vault/03_OUTPUTS/reports/yol-haritasi.md",
+    "vault/00_INBOX/_README.md",
+    "vault/03_OUTPUTS/reports/todo-tracker-mvp-implementation.md",
+    "vault/03_OUTPUTS/reports/todo-tracker-mvp-implementation.md.tmp.17620.a887d5cd505e",
+    "vault/02_WIKI/concepts/bolge-sistemi.md",
+    "vault/02_WIKI/concepts/bolge-sistemi.md.tmp.17620.4c9f2c1f49cb",
+    "vault/02_WIKI/concepts/bolge-sistemi.md.tmp.17620.909d42bf1b2e",
+    "02_WIKI/concepts",
+    "vault/02_WIKI/concepts/bolge-sistemi.md.tmp.17620.1520f1562bc0",
+    "vault/02_WIKI/_meta/backlink-map.md.tmp.17620.cb9be247c115",
+    "vault/02_WIKI/_meta/tag-index.md.tmp.17620.1de5e7697f78",
+    "vault/02_WIKI/_meta/tag-index.md.tmp.17620.8183c2b43c38",
+    "vault/02_WIKI/_index.md.tmp.17620.f4a6e59f15c7",
+    "vault/02_WIKI/concepts/_index.md.tmp.17620.0d48b1f69d8e",
+    "02_WIKI/concepts/bolge-sistemi.md",
     "vault/01_RAW/_README.md",
-    "vault/02_WIKI/_meta/tag-index.md.tmp.177732.b466665754f4",
-    "vault/02_WIKI/_meta/backlink-map.md.tmp.177732.37f85e5ada95",
-    "vault/01_RAW/_README.md.tmp.177732.08b048a62824",
     "vault/01_RAW/domains/neon-agricorp/ResearchSystem.tsx.md",
-    "vault/01_RAW/domains/neon-agricorp/ResearchSystem.tsx.md.tmp.177732.5a58eed014ee",
     "vault/01_RAW/domains/neon-agricorp/FactorySystem.tsx.md",
-    "vault/01_RAW/domains/neon-agricorp/FactorySystem.tsx.md.tmp.177732.31ff3b42909e",
     "vault/01_RAW/domains/neon-agricorp/FarmSystem.tsx.md",
-    "vault/01_RAW/domains/neon-agricorp/FarmSystem.tsx.md.tmp.177732.af46b0ecd552",
-    "vault/02_WIKI/_meta/backlink-map.md.tmp.177732.c12a4731642c",
-    "vault/02_WIKI/_meta/tag-index.md.tmp.177732.23c9811da5e6",
-    "vault/02_WIKI/_index.md.tmp.177732.f1578836c5ee",
-    "vault/02_WIKI/concepts/_index.md.tmp.177732.2ce9fc89a46d",
     "vault/02_WIKI/concepts/su-sistemi.md",
     "vault/02_WIKI/concepts/enerji-sistemi.md",
     "vault/01_RAW/domains/neon-agricorp/WaterSystem.tsx.md",
@@ -211,10 +216,6 @@
     "vault/03_OUTPUTS/_README.md",
     "image.png.md",
     "vault/templates/default-slide.md",
-    "vault/templates/default-article.md",
-    "vault/templates/default-concept.md",
-    "vault/00_INBOX/_README.md",
-    "vault/02_WIKI/_meta/backlink-map.md",
-    "vault/02_WIKI/_meta/tag-index.md"
+    "vault/templates/default-article.md"
   ]
 }

@@ -11,10 +11,14 @@ interface LayoutProps {
   topBar: React.ReactNode;
   tabs: Tab[];
   defaultTab?: string;
+  activeTab?: string;
+  onTabChange?: (tabId: string) => void;
 }
 
-const Layout: React.FC<LayoutProps> = ({ topBar, tabs, defaultTab }) => {
-  const [activeTab, setActiveTab] = useState(defaultTab || tabs[0]?.id);
+const Layout: React.FC<LayoutProps> = ({ topBar, tabs, defaultTab, activeTab: controlledTab, onTabChange }) => {
+  const [internalTab, setInternalTab] = useState(defaultTab || tabs[0]?.id);
+  const activeTab = controlledTab ?? internalTab;
+  const setActiveTab = onTabChange ?? setInternalTab;
 
   const activeContent = tabs.find(t => t.id === activeTab)?.content;
 

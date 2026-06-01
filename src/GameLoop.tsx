@@ -12,6 +12,7 @@ import DistrictSystem from './DistrictSystem';
 import ResourceStatusDashboard from './ResourceStatusDashboard';
 import EventNotification from './EventNotification';
 import Layout from './Layout';
+import HexShellHeader from './HexShellHeader';
 import { supabase } from './supabaseClient';
 import { useLanguage } from './i18n';
 import { syncWithFallback } from './syncService';
@@ -67,7 +68,7 @@ interface LocalSave {
   savedAt: string;
 }
 
-const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
+const GameLoop: React.FC<GameLoopProps> = ({ userId, username, avatarId }) => {
   const { t } = useLanguage();
   const INITIAL_WATER = 100;
   const INITIAL_ENERGY = 100;
@@ -106,6 +107,13 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
   const [fertilizer, setFertilizer] = useState(saved?.fertilizer ?? 0);
   const [regionCapacity, setRegionCapacity] = useState(saved?.podCapacity ?? 16);
   const [unlockedDistricts, setUnlockedDistricts] = useState<string[]>(saved?.unlockedDistricts ?? ['humid-cave']);
+  const [regionGridCapacity, setRegionGridCapacity] = useState<Record<string, number>>({
+    'humid-cave': 4,
+    'reactor-zone': 4,
+    'abandoned-lab': 4,
+    'toxic-layer': 4,
+    'megacorp-ruins': 4,
+  });
 
   const [farmEnergyDraw, setFarmEnergyDraw] = useState(0);
   const [farmWaterDraw, setFarmWaterDraw] = useState(0);
@@ -118,7 +126,7 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
   );
 
   const [contractState, setContractState] = useState<ContractState>(
-    saved?.contractState ?? { active: null, completedCount: 0, expiresAt: null }
+    saved?.contractState ?? { active: null, completedCount: 0, expiresAt: null, nextContractAt: null }
   );
 
   const [level, setLevel] = useState(saved?.level ?? 1);
@@ -395,12 +403,40 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
     setEventEnergyDraw(0);
     setEventWaterDraw(0);
     setResearchState({ techs: [], timers: {} });
-    setContractState({ active: null, completedCount: 0, expiresAt: null });
+    setContractState({ active: null, completedCount: 0, expiresAt: null, nextContractAt: null });
     setUnlockedDistricts(['humid-cave']);
     setEnergy(Math.min(INITIAL_ENERGY, maxEnergyCapacity));
   };
 
   const handleDistrictUnlock = (_districtId: string, stat: string, value: number, cost: number) => {
+    // Bölge açma şartı: o bölgenin 5 araştırmasının hepsi tamamlanmış olmalı
+    const requiredResearches: Record<string, string[]> = {
+      'humid-cave': ['grid-expansion-humid-cave-1', 'grid-expansion-humid-cave-2', 'grid-expansion-humid-cave-3', 'grid-expansion-humid-cave-4', 'grid-expansion-humid-cave-5'],
+      'reactor-zone': ['grid-expansion-reactor-zone-1', 'grid-expansion-reactor-zone-2', 'grid-expansion-reactor-zone-3', 'grid-expansion-reactor-zone-4', 'grid-expansion-reactor-zone-5'],
+      'abandoned-lab': ['grid-expansion-abandoned-lab-1', 'grid-expansion-abandoned-lab-2', 'grid-expansion-abandoned-lab-3', 'grid-expansion-abandoned-lab-4', 'grid-expansion-abandoned-lab-5'],
+      'toxic-layer': ['grid-expansion-toxic-layer-1', 'grid-expansion-toxic-layer-2', 'grid-expansion-toxic-layer-3', 'grid-expansion-toxic-layer-4', 'grid-expansion-toxic-layer-5'],
+      'megacorp-ruins': ['grid-expansion-megacorp-ruins-1', 'grid-expansion-megacorp-ruins-2', 'grid-expansion-megacorp-ruins-3', 'grid-expansion-megacorp-ruins-4', 'grid-expansion-megacorp-ruins-5'],
+    };
+
+    const requiredTechs = requiredResearches[_districtId] || [];
+    const allResearchesCompleted = requiredTechs.every(techId => {
+      const tech = researchState.techs.find(t => t.id === techId);
+      return tech && tech.isResearched;
+    });
+
+    if (!allResearchesCompleted) return;
+
+    // Eski bölgedeki ürünleri sil (açılmadan önceki son bölge)
+    const oldRegionId = unlockedDistricts[unlockedDistricts.length - 1];
+    try {
+      const saved = localStorage.getItem('neon_farm_crops');
+      if (saved) {
+        const crops = JSON.parse(saved);
+        const filtered = crops.filter((c: any) => c.regionId !== oldRegionId);
+        localStorage.setItem('neon_farm_crops', JSON.stringify(filtered));
+      }
+    } catch {}
+
     setCredits(prev => prev - cost);
     setUnlockedDistricts(prev => [...prev, _districtId]);
     switch (stat) {
@@ -430,21 +466,23 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
   const energyPerSec = baseEnergyProduction - totalEnergyConsumption;
   // -------------------------------------------------
 
-  // ==== Top bar & layout (unchanged) ====
+  // ==== HexShell Header ====
   const topBar = (
-    <header className="fixed top-0 left-0 w-full z-40 bg-[#0e0e0f]/95 backdrop-blur-xl border-b border-[#3a494b]/20 shadow-[0_4px_30px_rgba(0,0,0,0.8)] flex flex-col transition-all">
-      <div className="flex items-center justify-between p-2 bg-[#0e0e0f] rounded-b-lg shadow-inner">
-        <h1 className="text-white text-lg font-semibold flex items-center gap-1">
-          <span>NEON Agricorp</span>
-          <span className="text-xs text-gray-400">v0.1</span>
-        </h1>
-        <div className="flex items-center gap-2">
-          <span className="text-sm text-gray-300">💧 {String(water).padStart(3,'0')}%</span>
-          <span className="text-sm text-gray-300">⚡ {String(energy).padStart(3,'0')}%</span>
-          <span className="text-sm text-gray-300">💲 {credits}</span>
-        </div>
-      </div>
-    </header>
+    <HexShellHeader
+      username={username}
+      avatarId={avatarId}
+      level={level}
+      exp={exp}
+      credits={credits}
+      water={water}
+      maxWater={maxWaterCapacity}
+      energy={energy}
+      maxEnergy={maxEnergyCapacity}
+      waterPerSec={waterPerSec}
+      energyPerSec={energyPerSec}
+      radiationLevel={radiationLevel}
+      fertilizer={fertilizer}
+    />
   );
 
   // ==== Resource Status Dashboard (unchanged) ====
@@ -524,7 +562,6 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
                 <FarmSystem
                   currentWater={water}
                   currentEnergy={energy}
-                  credits={credits}
                   onWaterChange={handleWaterChange}
                   onEnergyChange={handleEnergyChange}
                   onEnergyConsumptionReport={handleFarmEnergyReport}
@@ -542,7 +579,7 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
                   maxWater={maxWaterCapacity}
                   maxEnergy={maxEnergyCapacity}
                   unlockedRegions={unlockedDistricts}
-                  onDistrictUnlock={handleDistrictUnlock}
+                  regionGridCapacity={regionGridCapacity}
                 />
               </>
             )
@@ -583,6 +620,9 @@ const GameLoop: React.FC<GameLoopProps> = ({ userId }) => {
                 onResearchStateUpdate={handleResearchStateUpdate}
                 currentInventory={inventory}
                 onInventoryChange={handleInventoryChange}
+                onRegionGridCapacityChange={(regionId: string, newCapacity: number) => {
+                  setRegionGridCapacity(prev => ({ ...prev, [regionId]: newCapacity }));
+                }}
               />
             )
           },

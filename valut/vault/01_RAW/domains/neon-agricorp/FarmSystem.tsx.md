@@ -10,7 +10,7 @@ wikified: true
 
 # FarmSystem.tsx
 
-Çiftlik (Yeraltı Hidroponiği) bileşeni. Pod bazında ürün ekimi, büyüme ve hasat mekaniğini yönetir.
+Çiftlik (Yeraltı Hidroponiği) bileşeni. Bölge bazında ürün ekimi, büyüme ve hasat mekaniğini yönetir.
 
 ## Ürünler (crops)
 
@@ -25,9 +25,22 @@ wikified: true
 | nano-orchid | Nano Orchid | Nano Spores | 250s | 50 | 30 | 1.8 | 7 |
 | void-melon | Void Melon | Void Essence | 300s | 60 | 35 | 2.0 | 8 |
 
+## Bölgeler (Regions)
+
+Eski `POD_01..04` sistemi kaldırıldı. Artık her ekim alanı bir **bölge** ismiyle tanımlanır:
+
+| ID | Bölge Adı | Açıklama |
+|----|-----------|----------|
+| humid-cave | Nemli Mağara | Başlangıç bölgesi, +Su Verimi |
+| reactor-zone | Reaktör Bölgesi | +Enerji Üretimi |
+| abandoned-lab | Terk Edilmiş Lab | +Araştırma Hızı |
+| toxic-layer | Toksik Katman | Nadir Mutasyon şansı |
+
+Her bölgeye tek tip ürün ekilebilir (karışık ekim yok).
+
 ## Mekanik
 
-- **Pod**: 4 pod, her pod tek tip ürün ekebilir
+- **Bölge**: 4 bölge, her bölge tek tip ürün ekebilir
 - **Seviye sistemi**: Su/enerji seviyesine göre büyüme çarpanı (0.75→1×, 0.50→1.25×, 0.25→1.5×, altı→2×)
 - **Radyasyon**: Büyüme hızını etkiler
 - **Gübre**: Büyüme hızını artırır, tükenir
@@ -36,7 +49,7 @@ wikified: true
 
 | Prop | Açıklama |
 |------|----------|
-| `podCapacity` | Pod başına maksimum ürün sayısı |
+| `regionCapacity` | Bölge başına maksimum ürün sayısı |
 | `cropGrowthModifier` | Araştırma çarpanı |
 | `tier4Unlocked` | Tier 4 ürünleri kilit açma |
 | `radiationLevel` | Radyasyon seviyesi |
@@ -44,5 +57,6 @@ wikified: true
 ## İlgili
 
 - [[02_WIKI/concepts/ciftlik-urunleri]]
+- [[02_WIKI/concepts/bolge-sistemi]]
 - [[02_WIKI/concepts/enerji-sistemi]]
 - [[02_WIKI/concepts/su-sistemi]]

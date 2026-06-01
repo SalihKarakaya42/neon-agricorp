@@ -21,7 +21,6 @@ interface Crop {
 interface FarmSystemProps {
   currentWater: number;
   currentEnergy: number;
-  credits: number;
   onWaterChange: (newWater: number) => void;
   onEnergyChange: (newEnergy: number) => void;
   onEnergyConsumptionReport: (energyDraw: number) => void;
@@ -39,7 +38,7 @@ interface FarmSystemProps {
   maxWater: number;
   maxEnergy: number;
   unlockedRegions: string[];
-  onDistrictUnlock: (districtId: string, stat: string, value: number, cost: number) => void;
+  regionGridCapacity: Record<string, number>;
 }
 
 function getLevelInfo(current: number, max: number, t: (key: string) => string): { label: string; multiplier: number; color: string; icon: string } {
@@ -58,12 +57,20 @@ const REGION_NAMES: { id: string; label: string }[] = [
   { id: 'megacorp-ruins', label: 'MegaCorp Kalıntıları' },
 ];
 
+const GRID_NAMES: Record<string, string[]> = {
+  'humid-cave': ['Batı Mağarası', 'Doğu Mağarası', 'Kuzey Mağarası', 'Güney Mağarası'],
+  'reactor-zone': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
+  'abandoned-lab': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
+  'toxic-layer': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
+  'megacorp-ruins': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
+};
+
 const FarmSystem: React.FC<FarmSystemProps> = ({
-    currentWater, currentEnergy, credits, onWaterChange, onEnergyChange,
+    currentWater, currentEnergy, onWaterChange, onEnergyChange,
     onEnergyConsumptionReport, cropGrowthModifier, onWaterConsumptionReport,
     onBatchHarvest, radiationLevel, fertilizer, onFertilizerChange,
     gridCapacity, tier4Unlocked, waterPerSec: _waterPerSec, energyPerSec: _energyPerSec, maxWater: _maxWater, maxEnergy, unlockedRegions,
-    onDistrictUnlock
+    regionGridCapacity
 }) => {
   const { t } = useLanguage();
   const energyLevel = getLevelInfo(currentEnergy, maxEnergy, t);
@@ -142,7 +149,8 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
     const existingTypeInGrid = gridCrops.length > 0 && gridCrops.every(c => c.name === gridCrops[0].name) ? gridCrops[0].name : null;
     // Enforce single crop type per grid (not per region)
     if (existingTypeInGrid && cropToPlant.name !== existingTypeInGrid) return;
-    const canPlant = Math.min(plantQty, gridCapacity - gridCount);
+    const regionCapacity = regionGridCapacity[regionId] || gridCapacity;
+    const canPlant = Math.min(plantQty, regionCapacity - gridCount);
     if (canPlant <= 0) return;
 
     const fertilizerToUse = useFertilizer ? Math.min(canPlant, fertilizer) : 0;
@@ -201,11 +209,15 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
     return Math.min(100, Math.round(((Date.now() - crop.timePlanted) / 1000 / (baseTime / totalMod)) * 100));
   };
 
+  const activeRegion = unlockedRegions[unlockedRegions.length - 1];
+
   return (
     <div className="flex flex-col gap-4">
       <section className="flex flex-col gap-4">
         {REGION_NAMES.map(region => {
-          const isUnlocked = unlockedRegions.includes(region.id);
+          const isActive = region.id === activeRegion;
+          const isLocked = !unlockedRegions.includes(region.id);
+          const district = ALL_DISTRICTS.find(d => d.id === region.id);
 
           // Her bölge için 2×2 = 4 grid oluştur
           const gridsForRegion = Array.from({ length: 4 }, (_, i) => ({
@@ -214,43 +226,44 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
             gridIndex: i,
           }));
 
+          const getBonusIcon = (stat: string) => {
+            const icons: Record<string, string> = {
+              waterEfficiency: '💧',
+              baseEnergyProduction: '⚡',
+              researchSpeed: '🔬',
+              rareDropChance: '🎲',
+              blackMarketAccess: '🖤',
+            };
+            return icons[stat] || '⭐';
+          };
+
+          const getBonusDisplay = () => {
+            if (!district) return null;
+            const icon = getBonusIcon(district.bonusStat);
+            const value = typeof district.bonusValue === 'number'
+              ? (district.bonusValue > 1 ? `+${district.bonusValue}` : `+${Math.round(district.bonusValue * 100)}%`)
+              : district.bonusValue;
+            return `${icon} ${value}`;
+          };
+
           return (
             <div key={region.id} className="flex flex-col gap-4">
-              {/* Bölge Başlığı - Geliştirilmiş Tasarım */}
+              {/* Bölge Başlığı + Bonus */}
               <div className="flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
                 <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
                 <span className="font-mono text-[13px] text-[#00f3ff] font-bold uppercase tracking-wider flex-1">{region.label}</span>
-                {!isUnlocked && (
-                  <div className="flex items-center gap-2 px-2 py-1 bg-red-500/20 rounded border border-red-500/30 relative">
-                    <div className="absolute left-0 top-0 h-full w-1 bg-red-500" />
-                    <span className="text-sm">🔒</span>
-                    <span className="font-mono text-[8px] text-red-300 uppercase">Kilitli</span>
-                    {(() => {
-                      const district = ALL_DISTRICTS.find(d => d.id === region.id);
-                      if (district && credits >= district.cost) {
-                        return (
-                          <>
-                            <button
-                              onClick={() => {
-                                onDistrictUnlock(district.id, district.bonusStat, district.bonusValue, district.cost);
-                              }}
-                              className="absolute right-0 top-0 flex h-6 w-6 items-center justify-center bg-red-500/20 hover:bg-red-500/30 rounded border border-red-500/40 text-red-300 text-[9px] font-mono"
-                            >
-                              +
-                            </button>
-                            <div className="absolute left-4 top-[calc(100%+2px)] text-[8px] text-red-300 font-mono whitespace-nowrap">
-                              {district.cost}₿
-                            </div>
-                          </>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
+                {district && (
+                  <span className="font-mono text-[11px] text-[#00f3ff]/80 bg-[#0e0e0f]/40 px-2 py-1 rounded border border-[#00f3ff]/20">
+                    {getBonusDisplay()}
+                  </span>
+                )}
+                {isLocked && (
+                  <span className="text-sm">🔒</span>
                 )}
               </div>
 
-              {/* 2×2 Grid Layout */}
+              {/* 2×2 Grid Layout - sadece aktif bölge */}
+              {isActive && (
               <div className="grid grid-cols-2 gap-3">
                 {gridsForRegion.map(grid => {
                   const gridCrops = crops.filter(c => c.regionId === region.id && c.gridIndex === grid.gridIndex);
@@ -278,26 +291,15 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
 
                   return (
                     <div key={grid.id} onClick={() => {
-                          if (!isUnlocked) return;
                           const initialCrop = singleType
                             ? availableCrops.find(c => c.name === singleType) ?? availableCrops[0]
                             : availableCrops[0];
                           setPlantModal({ regionId: region.id, gridIndex: grid.gridIndex }); setPlantQty(1); setHoveredCrop(initialCrop);
                         }}
-                        className={`relative overflow-hidden min-h-[160px] rounded-xl transition-all ${isUnlocked ? 'cursor-pointer active:scale-[0.98] hover:shadow-[0_8px_32px_rgba(0,243,255,0.2)]' : 'cursor-not-allowed opacity-50'} shadow-[0_4px_20px_rgba(0,0,0,0.6)] border border-[#00f3ff]/20`}>
+                        className="relative overflow-hidden min-h-[160px] rounded-xl transition-all cursor-pointer active:scale-[0.98] hover:shadow-[0_8px_32px_rgba(0,243,255,0.2)] shadow-[0_4px_20px_rgba(0,0,0,0.6)] border border-[#00f3ff]/20">
                       {/* Arkaplan resmi */}
                       <img src="/images/backgrounds/tarım.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
                       <div className="absolute inset-0 bg-gradient-to-b from-[#0e0e0f]/20 via-[#0e0e0f]/40 to-[#0e0e0f]/60" />
-
-                      {/* Kilit overlay - kapalı bölgeler için */}
-                      {!isUnlocked && (
-                        <div className="absolute inset-0 bg-black/70 flex items-center justify-center z-20 rounded-xl backdrop-blur-sm">
-                          <div className="flex flex-col items-center gap-2">
-                            <span className="text-3xl">🔒</span>
-                            <span className="font-mono text-[9px] text-red-300 uppercase">Kilitli</span>
-                          </div>
-                        </div>
-                      )}
 
                       {/* Full background reveal image when crops exist */}
                       {cropInfo && (
@@ -319,7 +321,7 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                       {/* Header - Grid Numarası ve Kapasite */}
                       <div className="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/40 to-transparent px-3 py-2 flex justify-between items-center z-10 border-b border-[#00f3ff]/10">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] text-[#00f3ff] font-bold uppercase tracking-wider">Grid {grid.gridIndex + 1}</span>
+                          <span className="font-mono text-[10px] text-[#00f3ff] font-bold uppercase tracking-wider">{GRID_NAMES[region.id]?.[grid.gridIndex] || `Grid ${grid.gridIndex + 1}`}</span>
                         </div>
                         <div className="flex items-center gap-1 px-2 py-1 bg-[#0e0e0f]/60 rounded border border-[#00f3ff]/30 backdrop-blur-sm">
                           <span className="font-mono text-[9px] text-[#00f3ff] font-bold">{used}</span>
@@ -409,6 +411,7 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                   );
                 })}
               </div>
+              )}
             </div>
           );
         })}
@@ -442,7 +445,8 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                     {(() => {
                       const gridCrops = crops.filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
                       const gridCount = gridCrops.length;
-                      return [1, 2, 3, 4, 5, 10].filter(n => n <= (gridCapacity - gridCount)).map(n => (
+                      const regionCapacity = regionGridCapacity[plantModal.regionId] || gridCapacity;
+                      return [1, 2, 3, 4, 5, 10].filter(n => n <= (regionCapacity - gridCount)).map(n => (
                         <button key={n} onClick={() => setPlantQty(n)}
                           className={`w-8 py-1 text-[11px] font-mono font-bold rounded transition-all cursor-pointer ${
                             plantQty === n ? 'bg-[#00f3ff] text-neutral-950' : 'bg-neutral-900 border border-white/10 text-[#849495]'

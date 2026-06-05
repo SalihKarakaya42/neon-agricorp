@@ -1,8 +1,15 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Sprout, Droplet, Zap, Clock, Box } from 'lucide-react';
+import { Sprout, Droplet, Zap, Clock, Box, Lock, ChevronRight } from 'lucide-react';
 import { useLanguage } from './i18n';
-import { ALL_DISTRICTS } from './DistrictSystem';
+import { FERTILIZER_SPEED_BOOST, RADIATION_GROWTH_MOD } from './constants/balance';
+import { ALL_DISTRICTS, GRID_NAMES, REGION_NAMES } from './constants/districtsData';
+import { getAvailableCrops, CropDefinition } from './constants/cropsData';
+import { REGION_UNLOCK_COST } from './constants/gameConfig';
+import { GlassPanel } from './components/ui/GlassPanel';
+import { HologramCard } from './components/ui/HologramCard';
+import { useFarmStore } from './store/farmStore';
+import { FarmCropSnapshot } from './saveService';
 
 interface Crop {
   id: string;
@@ -39,6 +46,7 @@ interface FarmSystemProps {
   maxEnergy: number;
   unlockedRegions: string[];
   regionGridCapacity: Record<string, number>;
+  onLockedRegionClick?: (regionId: string) => void;
 }
 
 function getLevelInfo(current: number, max: number, t: (key: string) => string): { label: string; multiplier: number; color: string; icon: string } {
@@ -49,67 +57,35 @@ function getLevelInfo(current: number, max: number, t: (key: string) => string):
   return { label: t('farm.statCritical'), multiplier: 2, color: 'text-red-400', icon: '🔴' };
 }
 
-const REGION_NAMES: { id: string; label: string }[] = [
-  { id: 'humid-cave', label: 'Nemli Mağara' },
-  { id: 'reactor-zone', label: 'Reaktör Bölgesi' },
-  { id: 'abandoned-lab', label: 'Terk Edilmiş Lab' },
-  { id: 'toxic-layer', label: 'Toksik Katman' },
-  { id: 'megacorp-ruins', label: 'MegaCorp Kalıntıları' },
-];
-
-const GRID_NAMES: Record<string, string[]> = {
-  'humid-cave': ['Batı Mağarası', 'Doğu Mağarası', 'Kuzey Mağarası', 'Güney Mağarası'],
-  'reactor-zone': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
-  'abandoned-lab': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
-  'toxic-layer': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
-  'megacorp-ruins': ['Batı Alanı', 'Doğu Alanı', 'Kuzey Alanı', 'Güney Alanı'],
-};
 
 const FarmSystem: React.FC<FarmSystemProps> = ({
     currentWater, currentEnergy, onWaterChange, onEnergyChange,
     onEnergyConsumptionReport, cropGrowthModifier, onWaterConsumptionReport,
     onBatchHarvest, radiationLevel, fertilizer, onFertilizerChange,
     gridCapacity, tier4Unlocked, waterPerSec: _waterPerSec, energyPerSec: _energyPerSec, maxWater: _maxWater, maxEnergy, unlockedRegions,
-    regionGridCapacity
+    regionGridCapacity, onLockedRegionClick
 }) => {
   const { t } = useLanguage();
   const energyLevel = getLevelInfo(currentEnergy, maxEnergy, t);
-  const [crops, setCrops] = useState<Crop[]>(() => {
-    try {
-      const saved = localStorage.getItem('neon_farm_crops');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Migrate old crops without gridIndex
-        return parsed.map((crop: any) => {
-          if (crop.gridIndex !== undefined) return crop;
-          // Eski crop'lar için gridIndex hesapla (insertion order'a göre)
-          const regionCrops = parsed.filter((c: any) => c.regionId === crop.regionId);
-          const indexInRegion = regionCrops.indexOf(crop);
-          return { ...crop, gridIndex: Math.floor(indexInRegion / gridCapacity) };
-        });
-      }
-    } catch {}
-    return [];
-  });
+  const crops = useFarmStore(state => state.crops) ?? [];
+  const [, setTick] = useState(0);
 
   useEffect(() => {
-    localStorage.setItem('neon_farm_crops', JSON.stringify(crops));
+    setTick(t => t + 1);
   }, [crops]);
-  const [availableCrops] = useState([
-    { id: 'hydro-lettuce', name: 'Hydro Lettuce', waterRequired: 10, energyRequired: 5, baseGrowthTime: 30, baseEnergyDraw: 1, waterPerSecond: 0.5, outputResource: 'Raw Lettuce', image: '/images/hydro-lettuce.png' },
-    { id: 'rad-potato', name: 'Rad Potato', waterRequired: 15, energyRequired: 7, baseGrowthTime: 45, baseEnergyDraw: 1.5, waterPerSecond: 0.6, outputResource: 'Raw Starch', image: '/images/rad-potato.png' },
-    { id: 'synthetic-wheat', name: 'Synthetic Wheat', waterRequired: 12, energyRequired: 6, baseGrowthTime: 40, baseEnergyDraw: 1.2, waterPerSecond: 0.55, outputResource: 'Raw Flour Base', image: '/images/synthetic-wheat.png' },
-    { id: 'neon-tomato', name: 'Neon Tomato', waterRequired: 20, energyRequired: 10, baseGrowthTime: 60, baseEnergyDraw: 2.5, waterPerSecond: 0.8, outputResource: 'Raw Paste', image: '/images/neon-tomato.png' },
-    { id: 'glow-berry', name: 'Glow Berry', waterRequired: 30, energyRequired: 18, baseGrowthTime: 120, baseEnergyDraw: 4, waterPerSecond: 1.1, outputResource: 'Glow Berry Batch', image: '/images/glow-berry.png' },
-    ...(tier4Unlocked > 0 ? [
-      { id: 'bio-lumina-fruit', name: 'Bio Lumina Fruit', waterRequired: 40, energyRequired: 25, baseGrowthTime: 200, baseEnergyDraw: 6, waterPerSecond: 1.5, outputResource: 'Lumina Extract', image: '/images/bio-lumina-fruit.svg' },
-      { id: 'nano-orchid', name: 'Nano Orchid', waterRequired: 50, energyRequired: 30, baseGrowthTime: 250, baseEnergyDraw: 7, waterPerSecond: 1.8, outputResource: 'Nano Spores', image: '/images/nano-orchid.svg' },
-      { id: 'void-melon', name: 'Void Melon', waterRequired: 60, energyRequired: 35, baseGrowthTime: 300, baseEnergyDraw: 8, waterPerSecond: 2.0, outputResource: 'Void Essence', image: '/images/void-melon.svg' },
-    ] : []),
-  ]);
-
+  const setCrops = useFarmStore(state => state.setCrops);
+  const addCrops = useFarmStore(state => state.addCrops);
+  const removeCrops = useFarmStore(state => state.removeCrops);
+  const availableCrops = useMemo(() => getAvailableCrops(tier4Unlocked), [tier4Unlocked]);
   const [plantModal, setPlantModal] = useState<{ regionId: string; gridIndex: number } | null>(null);
-  const [hoveredCrop, setHoveredCrop] = useState<typeof availableCrops[0] | null>(availableCrops[0]);
+  const [hoveredCrop, setHoveredCrop] = useState<CropDefinition | null>(null);
+
+  // Set initial hovered crop
+  useEffect(() => {
+    if (!hoveredCrop && availableCrops.length > 0) {
+      setHoveredCrop(availableCrops[0]);
+    }
+  }, [availableCrops, hoveredCrop]);
   const [plantQty, setPlantQty] = useState(1);
   const [useFertilizer, setUseFertilizer] = useState(false);
 
@@ -118,45 +94,71 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
   const findCropInfo = (cropName: string) => availableCrops.find(c => c.name === cropName);
 
   const constantEnergyDraw = useMemo(() => {
+    if (!Array.isArray(crops)) return 0;
     return crops.reduce((total, crop) => {
       const info = availableCrops.find(c => c.name === crop.name);
       return total + (info ? info.baseEnergyDraw : 0);
     }, 0);
-  }, [crops]);
+  }, [crops, availableCrops]);
 
   const continuousWaterUsage = useMemo(() => {
+    if (!Array.isArray(crops)) return 0;
     return crops.reduce((total, crop) => {
       const info = availableCrops.find(c => c.name === crop.name);
       return total + (info ? info.waterPerSecond : 0);
     }, 0);
-  }, [crops]);
+  }, [crops, availableCrops]);
 
   useEffect(() => {
     onEnergyConsumptionReport(constantEnergyDraw);
     onWaterConsumptionReport(continuousWaterUsage);
   }, [constantEnergyDraw, continuousWaterUsage, onEnergyConsumptionReport, onWaterConsumptionReport]);
 
+  const [isProcessing, setIsProcessing] = useState(false);
+
   const plantCrop = (cropIndex: number) => {
+    if (isProcessing) return;
+    setIsProcessing(true);
+    setTimeout(() => setIsProcessing(false), 1000);
+
     const cropToPlant = availableCrops[cropIndex];
     if (!plantModal) return;
     const regionId = plantModal.regionId;
     const gridIndex = plantModal.gridIndex;
 
-    // Grid'deki ürünleri bul: gridIndex property'sine göre
-    const gridCrops = crops.filter(c => c.regionId === regionId && c.gridIndex === gridIndex);
+    // Her zaman en güncel state'i store'dan al
+    const currentStoreCrops = Array.isArray(useFarmStore.getState().crops) ? useFarmStore.getState().crops : [];
+
+    // Grid'deki ürünleri bul:
+    const gridCrops = currentStoreCrops.filter(c => c.regionId === regionId && c.gridIndex === gridIndex);
+
+    console.log("DEBUG: plantCrop triggered.", { cropToPlant: cropToPlant.name, plantQty, currentWater, currentEnergy });
 
     const gridCount = gridCrops.length;
     const existingTypeInGrid = gridCrops.length > 0 && gridCrops.every(c => c.name === gridCrops[0].name) ? gridCrops[0].name : null;
-    // Enforce single crop type per grid (not per region)
-    if (existingTypeInGrid && cropToPlant.name !== existingTypeInGrid) return;
+
+    if (existingTypeInGrid && cropToPlant.name !== existingTypeInGrid) {
+      console.error("DEBUG: Blocked - different crop in grid.");
+      return;
+    }
     const regionCapacity = regionGridCapacity[regionId] || gridCapacity;
     const canPlant = Math.min(plantQty, regionCapacity - gridCount);
-    if (canPlant <= 0) return;
+
+    if (canPlant <= 0) {
+      console.error("DEBUG: Blocked - capacity full.", { regionCapacity, gridCount });
+      return;
+    }
 
     const fertilizerToUse = useFertilizer ? Math.min(canPlant, fertilizer) : 0;
     const totalWater = cropToPlant.waterRequired * canPlant;
     const totalEnergy = cropToPlant.energyRequired * canPlant;
-    if (currentWater < totalWater || currentEnergy < totalEnergy) return;
+
+    if (currentWater < totalWater || currentEnergy < totalEnergy) {
+      console.error("DEBUG: Blocked - low resources.", { totalWater, totalEnergy });
+      return;
+    }
+
+    console.log("DEBUG: Resource check passed. Proceeding with plant.");
 
     onWaterChange(currentWater - totalWater);
     onEnergyChange(currentEnergy - totalEnergy);
@@ -175,7 +177,12 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
       isHarvestable: false,
       fertilized: i < fertilizerToUse,
     }));
-    setCrops(prev => [...prev, ...newCrops]);
+    // setCrops yerine doğrudan state'i zorla güncelle
+    const currentState = useFarmStore.getState().crops;
+    const previousCrops = Array.isArray(currentState) ? currentState : [];
+    useFarmStore.setState({ crops: [...previousCrops, ...newCrops] });
+
+    console.log("DEBUG: Store updated manually. New crops count:", [...previousCrops, ...newCrops].length);
     setPlantModal(null);
     setPlantQty(1);
     setUseFertilizer(false);
@@ -189,9 +196,11 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
           if (crop.isHarvestable) return crop;
           const info = availableCrops.find(c => c.name === crop.name);
           const baseTime = info ? crop.baseGrowthTime : 30;
-          const fertilizeMod = crop.fertilized ? 1.01 : 1.0;
-          const totalMod = cropGrowthModifier * (1 / energyLevel.multiplier) * (radiationLevel > 70 ? 0.5 : radiationLevel > 40 ? 0.8 : 1.2) * fertilizeMod;
-          if ((now - crop.timePlanted) / 1000 >= baseTime / totalMod) {
+          // Gübre tier 1 (default) = %10 hızlanma → 1.10 çarpan
+          const fertilizeMod = crop.fertilized ? (1 + FERTILIZER_SPEED_BOOST[1]) : 1.0;
+          const totalMod = cropGrowthModifier * (1 / energyLevel.multiplier) * RADIATION_GROWTH_MOD(radiationLevel) * fertilizeMod;
+          if ((now - crop.timePlanted) >= (baseTime * 1000 / totalMod) - 500) {
+            console.log("DEBUG: Crop matured!", { name: crop.name, elapsed: now - crop.timePlanted, target: baseTime * 1000 / totalMod });
             return { ...crop, isHarvestable: true };
           }
           return crop;
@@ -204,8 +213,9 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
   const getGrowthPercent = (crop: Crop) => {
     const info = availableCrops.find(c => c.name === crop.name);
     const baseTime = info ? crop.baseGrowthTime : 30;
-    const fertilizeMod = crop.fertilized ? 1.01 : 1.0;
-    const totalMod = cropGrowthModifier * (1 / energyLevel.multiplier) * (radiationLevel > 70 ? 0.5 : radiationLevel > 40 ? 0.8 : 1.2) * fertilizeMod;
+    // Gübre tier 1 (default) = %10 hızlanma → 1.10 çarpan
+    const fertilizeMod = crop.fertilized ? (1 + FERTILIZER_SPEED_BOOST[1]) : 1.0;
+    const totalMod = cropGrowthModifier * (1 / energyLevel.multiplier) * RADIATION_GROWTH_MOD(radiationLevel) * fertilizeMod;
     return Math.min(100, Math.round(((Date.now() - crop.timePlanted) / 1000 / (baseTime / totalMod)) * 100));
   };
 
@@ -249,24 +259,35 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
           return (
             <div key={region.id} className="flex flex-col gap-4">
               {/* Bölge Başlığı + Bonus */}
-              <div className="flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
-                <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
-                <span className="font-mono text-[13px] text-[#00f3ff] font-bold uppercase tracking-wider flex-1">{region.label}</span>
-                {district && (
+              <GlassPanel className={`flex items-center gap-3 px-2 py-1 ${
+                isLocked
+                  ? 'opacity-70'
+                  : 'border-[#00f3ff]/5'
+              }`}>
+                <div className={`w-1 h-4 rounded-full ${isLocked ? 'bg-gradient-to-b from-white/20 to-white/10' : 'bg-gradient-to-b from-[#00f3ff] to-[#0088ff]'}`} />
+                <span className={`font-mono text-[11px] font-bold uppercase tracking-wider flex-1 ${isLocked ? 'text-[#849495]' : 'text-[#00f3ff]'}`}>{region.label}</span>
+                {district && !isLocked && (
                   <span className="font-mono text-[11px] text-[#00f3ff]/80 bg-[#0e0e0f]/40 px-2 py-1 rounded border border-[#00f3ff]/20">
                     {getBonusDisplay()}
                   </span>
                 )}
                 {isLocked && (
-                  <span className="text-sm">🔒</span>
+                  <button
+                    onClick={() => onLockedRegionClick?.(region.id)}
+                    aria-label={`${region.label} kilidini aç, maliyet ${REGION_UNLOCK_COST[region.id]?.toLocaleString() ?? ''}₿`}
+                    className="min-h-[44px] flex items-center gap-1.5 font-mono text-[10px] text-[#849495] bg-[#0e0e0f]/40 px-3 py-2 rounded border border-white/5 hover:border-white/20 hover:text-white active:scale-95 transition-all cursor-pointer">
+                    <Lock className="w-3 h-3" />
+                    {REGION_UNLOCK_COST[region.id]?.toLocaleString() ?? ''}₿
+                    <ChevronRight className="w-3 h-3 ml-0.5 opacity-60" />
+                  </button>
                 )}
-              </div>
+              </GlassPanel>
 
               {/* 2×2 Grid Layout - sadece aktif bölge */}
               {isActive && (
               <div className="grid grid-cols-2 gap-3">
                 {gridsForRegion.map(grid => {
-                  const gridCrops = crops.filter(c => c.regionId === region.id && c.gridIndex === grid.gridIndex);
+                  const gridCrops = Array.isArray(crops) ? crops.filter(c => c.regionId === region.id && c.gridIndex === grid.gridIndex) : [];
                   const used = gridCrops.length;
                   const singleType = gridCrops.length > 0
                     ? (gridCrops.every(c => c.name === gridCrops[0].name) ? gridCrops[0].name : null)
@@ -297,17 +318,17 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                           setPlantModal({ regionId: region.id, gridIndex: grid.gridIndex }); setPlantQty(1); setHoveredCrop(initialCrop);
                         }}
                         className="relative overflow-hidden min-h-[160px] rounded-xl transition-all cursor-pointer active:scale-[0.98] hover:shadow-[0_8px_32px_rgba(0,243,255,0.2)] shadow-[0_4px_20px_rgba(0,0,0,0.6)] border border-[#00f3ff]/20">
-                      {/* Arkaplan resmi */}
-                      <img src="/images/backgrounds/tarım.jpg" alt="" className="absolute inset-0 w-full h-full object-cover" />
+                      {/* Arkaplan resmi - CSS background optimize (img yerine) */}
+                      <div className="absolute inset-0 w-full h-full bg-grid-farm" />
                       <div className="absolute inset-0 bg-gradient-to-b from-[#0e0e0f]/20 via-[#0e0e0f]/40 to-[#0e0e0f]/60" />
 
                       {/* Full background reveal image when crops exist */}
                       {cropInfo && (
                         <>
-                          <img src={cropInfo.image} alt="" className="absolute inset-0 w-full h-full object-cover opacity-15 saturate-[0.3] scale-110" />
+                          <img src={cropInfo.image} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-15 saturate-[0.3] scale-110 user-asset" />
                           {avgPct > 0 && (
                             <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - avgPct}% 0 0)` }}>
-                              <img src={cropInfo.image} alt="" className="absolute inset-0 w-full h-full object-cover opacity-40 saturate-100 scale-110" />
+                              <img src={cropInfo.image} alt="" loading="lazy" decoding="async" draggable={false} className="absolute inset-0 w-full h-full object-cover opacity-40 saturate-100 scale-110 user-asset" />
                             </div>
                           )}
                           <div className="absolute inset-0 bg-gradient-to-t from-[#0e0e0f] via-[#0e0e0f]/70 to-[#0e0e0f]/30" />
@@ -325,7 +346,7 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                         </div>
                         <div className="flex items-center gap-1 px-2 py-1 bg-[#0e0e0f]/60 rounded border border-[#00f3ff]/30 backdrop-blur-sm">
                           <span className="font-mono text-[9px] text-[#00f3ff] font-bold">{used}</span>
-                          <span className="font-mono text-[8px] text-[#849495]">/ 4</span>
+                          <span className="font-mono text-[8px] text-[#849495]">/ {regionGridCapacity[region.id] || gridCapacity}</span>
                         </div>
                       </div>
 
@@ -342,7 +363,8 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                               onBatchHarvest(outputs);
                               setCrops(prev => prev.filter(c => !(c.isHarvestable && gridCrops.includes(c))));
                             }}
-                              className="px-4 py-2 font-mono text-[10px] text-green-300 font-bold uppercase tracking-wider cursor-pointer hover:text-white active:scale-95 transition-all z-10 bg-green-600/30 rounded-lg border border-green-500/50 shadow-[0_0_20px_rgba(74,222,128,0.3)] hover:bg-green-600/40 animate-pulse">
+                              aria-label={`Tam hasat yap: ${readyCount} ürün`}
+                              className="min-h-[44px] px-4 py-2 font-mono text-[10px] text-green-300 font-bold uppercase tracking-wider cursor-pointer hover:text-white active:scale-95 transition-all z-10 bg-green-600/30 rounded-lg border border-green-500/50 shadow-[0_0_20px_rgba(74,222,128,0.3)] hover:bg-green-600/40 animate-pulse">
                               ✓ HASAT ({readyCount}/{gridCrops.length})
                             </button>
                           ) : readyCount > 0 ? (
@@ -355,13 +377,14 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                               onBatchHarvest(outputs);
                               setCrops(prev => prev.filter(c => !(c.isHarvestable && readyCrops.includes(c))));
                             }}
-                              className="px-4 py-2 font-mono text-[10px] text-yellow-300 font-bold uppercase tracking-wider cursor-pointer hover:text-white active:scale-95 transition-all z-10 bg-yellow-600/30 rounded-lg border border-yellow-500/50 shadow-[0_0_20px_rgba(234,179,8,0.3)] hover:bg-yellow-600/40">
+                              aria-label={`Kısmi hasat yap: ${readyCount} ürün`}
+                              className="min-h-[44px] px-4 py-2 font-mono text-[10px] text-yellow-300 font-bold uppercase tracking-wider cursor-pointer hover:text-white active:scale-95 transition-all z-10 bg-yellow-600/30 rounded-lg border border-yellow-500/50 shadow-[0_0_20px_rgba(234,179,8,0.3)] hover:bg-yellow-600/40">
                               ⚠ HASAT ({readyCount}/{gridCrops.length})
                             </button>
                           ) : minRemaining > 0 ? (
                             <>
                               <span className="font-mono text-[20px] text-[#00f3ff] font-bold drop-shadow-[0_0_12px_rgba(0,243,255,0.5)]">{minRemaining}</span>
-                              <span className="font-mono text-[8px] text-[#849495] uppercase tracking-widest">saniye</span>
+                              <span className="font-mono text-[10px] text-[#849495] uppercase tracking-widest">saniye</span>
                             </>
                           ) : null}
                         </div>
@@ -391,15 +414,15 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                               const hasFertilized = crops.some(c => c.fertilized);
                               return (
                                 <div key={name} className="flex items-center justify-between gap-1 bg-[#0e0e0f]/60 rounded px-2 py-1 border border-[#00f3ff]/20 backdrop-blur-sm">
-                                  <span className="font-mono text-[7px] text-[#00f3ff] truncate flex-1 font-semibold">
+                                  <span className="font-mono text-[10px] text-[#00f3ff] truncate flex-1 font-semibold" title={`${crops.length}× ${tcrop(name)}`}>
                                     {crops.length}× {tcrop(name)}
-                                    {hasFertilized && <span className="text-emerald-400 ml-1">🧪</span>}
+                                    {hasFertilized && <span className="text-emerald-400 ml-1" aria-label="gübreli">🧪</span>}
                                   </span>
                                   {readyInGroup > 0 && (
-                                    <span className="font-mono text-[7px] text-green-400 font-bold">✓{readyInGroup}</span>
+                                    <span className="font-mono text-[10px] text-green-400 font-bold">✓{readyInGroup}</span>
                                   )}
                                   {minRemainingInGroup > 0 && (
-                                    <span className="font-mono text-[7px] text-[#00f3ff] font-bold">{minRemainingInGroup}s</span>
+                                    <span className="font-mono text-[10px] text-[#00f3ff] font-bold">{minRemainingInGroup}s</span>
                                   )}
                                 </div>
                               );
@@ -411,6 +434,33 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                   );
                 })}
               </div>
+              )}
+
+              {/* Aktif olmayan (kilitli/sonraki) bölgeler için 2×2 kilit plakalar */}
+              {!isActive && (
+                <div className="grid grid-cols-2 gap-3" aria-label={`${region.label} kilitli alanlar`}>
+                  {gridsForRegion.map(grid => (
+                    <div
+                      key={grid.id}
+                      role="img"
+                      aria-label={`Kilitli grid: ${GRID_NAMES[region.id]?.[grid.gridIndex] || `Grid ${grid.gridIndex + 1}`}`}
+                      className="relative overflow-hidden min-h-[160px] rounded-xl border border-white/5 bg-[#0e0e0f]/40 backdrop-blur-sm"
+                    >
+                      <div
+                        className="absolute inset-0 opacity-30"
+                        style={{
+                          backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 8px, transparent 8px, transparent 16px)',
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-b from-[#0e0e0f]/40 via-[#0e0e0f]/60 to-[#0e0e0f]/80" />
+                      <div className="relative h-full flex flex-col items-center justify-center gap-1.5 p-3 z-10">
+                        <Lock className="w-5 h-5 text-[#3a494b]" aria-hidden="true" />
+                        <span className="font-mono text-[9px] text-[#3a494b] uppercase tracking-widest font-bold">Kilitli</span>
+                        <span className="font-mono text-[8px] text-[#3a494b] uppercase tracking-wider text-center leading-tight">{GRID_NAMES[region.id]?.[grid.gridIndex] || `Grid ${grid.gridIndex + 1}`}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           );
@@ -432,27 +482,51 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                   <Sprout className="w-5 h-5 text-[#00f3ff]" />
                   <h3 className="font-sans text-base font-bold text-white uppercase tracking-wider">{REGION_NAMES.find(r => r.id === plantModal.regionId)?.label || plantModal.regionId} — {t('farm.plant')}</h3>
                 </div>
-                <button onClick={() => { setPlantModal(null); setUseFertilizer(false); }} className="p-1 text-white/60 hover:text-white rounded-lg hover:bg-neutral-800 transition-colors cursor-pointer">
+                <button
+                  onClick={() => { setPlantModal(null); setUseFertilizer(false); }}
+                  aria-label="Ekim modalını kapat"
+                  className="min-h-[44px] min-w-[44px] px-3 text-[10px] font-mono font-bold text-white/60 hover:text-white hover:bg-neutral-800 active:scale-95 rounded-lg transition-colors cursor-pointer">
                   KAPAT
                 </button>
               </div>
 
               <div className="flex flex-col gap-3">
-                {/* Adet seçici - grid kapasitesine göre */}
-                <div className="flex items-center justify-between bg-[#0e0e0f]/60 rounded-lg p-2">
-                  <span className="font-mono text-[10px] text-[#b9cacb] uppercase">Adet</span>
-                  <div className="flex gap-2">
-                    {(() => {
-                      const gridCrops = crops.filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
-                      const gridCount = gridCrops.length;
-                      const regionCapacity = regionGridCapacity[plantModal.regionId] || gridCapacity;
-                      return [1, 2, 3, 4, 5, 10].filter(n => n <= (regionCapacity - gridCount)).map(n => (
-                        <button key={n} onClick={() => setPlantQty(n)}
-                          className={`w-8 py-1 text-[11px] font-mono font-bold rounded transition-all cursor-pointer ${
-                            plantQty === n ? 'bg-[#00f3ff] text-neutral-950' : 'bg-neutral-900 border border-white/10 text-[#849495]'
-                          }`}>{n}</button>
-                      ));
-                    })()}
+                {/* Adet seçici - grid kapasitesine göre slider ve +/- */}
+                <div className="flex flex-col gap-2 bg-[#0e0e0f]/60 rounded-lg p-3 border border-[#00f3ff]/10">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-[10px] text-[#b9cacb] uppercase">Adet Seçimi</span>
+                    <span className="font-mono text-[12px] text-[#00f3ff] font-bold">{plantQty}</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => setPlantQty(prev => Math.max(1, prev - 1))}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-neutral-900 border border-white/10 rounded-lg text-[#00f3ff] hover:bg-neutral-800 active:scale-95 transition-all"
+                    >-</button>
+                    <input
+                      type="range"
+                      min="1"
+                      max={(() => {
+                        const storeCrops = useFarmStore.getState().crops;
+                        const gridCrops = (Array.isArray(storeCrops) ? storeCrops : []).filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
+                        const gridCount = gridCrops.length;
+                        const regionCapacity = regionGridCapacity[plantModal.regionId] || gridCapacity;
+                        return Math.max(1, regionCapacity - gridCount);
+                      })()}
+                      value={plantQty}
+                      onChange={(e) => setPlantQty(Number(e.target.value))}
+                      className="flex-1 accent-[#00f3ff] h-1.5 bg-neutral-800 rounded-full appearance-none"
+                    />
+                    <button
+                      onClick={() => {
+                        const storeCrops = useFarmStore.getState().crops;
+                        const gridCrops = (Array.isArray(storeCrops) ? storeCrops : []).filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
+                        const gridCount = gridCrops.length;
+                        const regionCapacity = regionGridCapacity[plantModal.regionId] || gridCapacity;
+                        const max = Math.max(1, regionCapacity - gridCount);
+                        setPlantQty(prev => Math.min(max, prev + 1));
+                      }}
+                      className="min-w-[40px] min-h-[40px] flex items-center justify-center bg-neutral-900 border border-white/10 rounded-lg text-[#00f3ff] hover:bg-neutral-800 active:scale-95 transition-all"
+                    >+</button>
                   </div>
                 </div>
 
@@ -466,12 +540,14 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                   <button
                     onClick={() => setUseFertilizer(!useFertilizer)}
                     disabled={fertilizer <= 0}
-                    className={`px-3 py-1 rounded text-[10px] font-mono font-bold uppercase transition-all cursor-pointer active:scale-95 ${
+                    aria-label="Gübre kullan toggle"
+                    aria-pressed={useFertilizer}
+                    className={`min-h-[44px] px-4 py-2 rounded-lg text-[10px] font-mono font-bold uppercase transition-all cursor-pointer active:scale-95 ${
                       useFertilizer
                         ? 'bg-emerald-600 text-white shadow-[0_0_12px_rgba(16,185,129,0.3)]'
                         : fertilizer > 0
                           ? 'bg-[#0e0e0f] border border-[#00f3ff]/30 text-[#00f3ff] hover:border-[#00f3ff]/60'
-                          : 'bg-neutral-900 border border-white/10 text-[#3a494b] cursor-not-allowed'
+                          : 'bg-[#1c1c1e] border border-white/5 text-[#3a494b] cursor-not-allowed'
                     }`}
                   >
                     {useFertilizer ? 'Aktif' : fertilizer > 0 ? 'Kullan' : 'Yok'}
@@ -490,7 +566,8 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
 
                 {/* Ürün grid - sadece grid ile uyumlu ürünler */}
                 {(() => {
-                  const gridCrops = crops.filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
+                  const storeCrops = useFarmStore.getState().crops;
+                  const gridCrops = (Array.isArray(storeCrops) ? storeCrops : []).filter(c => c.regionId === plantModal.regionId && c.gridIndex === plantModal.gridIndex);
                   const existingTypeInGrid = gridCrops.length > 0 && gridCrops.every(c => c.name === gridCrops[0].name) ? gridCrops[0].name : null;
                   const eligibleCrops = existingTypeInGrid
                     ? availableCrops.filter(c => c.name === existingTypeInGrid)
@@ -506,7 +583,7 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                             className={`aspect-square rounded-lg overflow-hidden border transition-all ${
                               hoveredCrop?.id === crop.id ? 'ring-1 ring-[#00f3ff] border-[#00f3ff]' : 'border-white/5'
                             } ${!canAfford ? 'opacity-50' : ''}`}>
-                            <img src={crop.image} alt="" className="w-full h-full object-cover" />
+                            <img src={crop.image} alt="" loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover user-asset" />
                           </button>
                         );
                       })}
@@ -517,7 +594,7 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                 {hoveredCrop && (
                   <div className="bg-[#0e0e0f]/80 p-3 rounded-lg border border-white/5">
                     <div className="flex items-center gap-3 mb-2">
-                      <img src={hoveredCrop.image} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                      <img src={hoveredCrop.image} alt="" loading="lazy" decoding="async" draggable={false} className="w-10 h-10 rounded-lg object-cover user-asset" />
                       <h4 className="text-sm font-bold text-white">{tcrop(hoveredCrop.name)}</h4>
                     </div>
                     <div className="grid grid-cols-2 gap-2 mt-2 text-[10px] font-mono">
@@ -574,15 +651,19 @@ const FarmSystem: React.FC<FarmSystemProps> = ({
                         <span>Çıktı: <strong className="text-white">{tcrop(hoveredCrop.outputResource)}</strong></span>
                       </div>
                     </div>
-                    <button onClick={() => plantCrop(availableCrops.indexOf(hoveredCrop))}
-                      disabled={currentWater < hoveredCrop.waterRequired * plantQty || currentEnergy < hoveredCrop.energyRequired * plantQty}
-                      className={`w-full py-2.5 mt-2 rounded font-mono font-bold uppercase text-xs cursor-pointer active:scale-95 transition-all ${
-                        currentWater >= hoveredCrop.waterRequired * plantQty && currentEnergy >= hoveredCrop.energyRequired * plantQty
-                          ? 'bg-[#00f3ff] text-neutral-950'
-                          : 'bg-neutral-800 text-white/40 cursor-not-allowed'
-                      }`}>
-                      {plantQty} ADET EK {useFertilizer && fertilizer > 0 ? `+ ${Math.min(plantQty, fertilizer)} GÜBRE` : ''}
-                    </button>
+                    <button onClick={() => {
+                    console.log("DEBUG: Plant button clicked for index:", availableCrops.indexOf(hoveredCrop));
+                    plantCrop(availableCrops.indexOf(hoveredCrop));
+                  }}
+                  disabled={currentWater < hoveredCrop.waterRequired * plantQty || currentEnergy < hoveredCrop.energyRequired * plantQty}
+                  aria-label={`${plantQty} adet ${hoveredCrop.name} ek`}
+                  className={`w-full min-h-[44px] py-2.5 mt-2 rounded-lg font-mono font-bold uppercase text-xs active:scale-95 transition-all ${
+                    currentWater >= hoveredCrop.waterRequired * plantQty && currentEnergy >= hoveredCrop.energyRequired * plantQty
+                      ? 'bg-[#00f3ff] text-neutral-950 shadow-[0_0_15px_rgba(0,243,255,0.3)] hover:shadow-[0_0_20px_rgba(0,243,255,0.5)] cursor-pointer'
+                      : 'bg-[#1c1c1e] text-[#3a494b] border border-white/5 cursor-not-allowed'
+                  }`}>
+                  {plantQty} ADET EK
+                </button>
                   </div>
                 )}
               </div>

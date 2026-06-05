@@ -3,24 +3,10 @@ import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n';
 import { Coins, TrendingUp, TrendingDown, Activity, ArrowUpRight, ArrowDownRight, Box } from 'lucide-react';
 import ContractSystem, { ContractState } from './ContractSystem';
+import { MARKET_CONFIG } from './constants/balance';
+import { MARKET_REFRESH_INTERVAL_MS } from './constants/gameConfig';
 
-const BASE_PRICES: Record<string, number> = {
-  'Raw Lettuce': 8, 'Raw Starch': 10, 'Raw Flour Base': 12, 'Raw Paste': 20, 'Glow Berry Batch': 80,
-  'Flour Pack': 30, 'Potato Starch': 25, 'Nutrient Dough': 50, 'Cyber Pizza': 100, 'Refined Gel': 60, 'Quantum Core': 400, 'Crystalized Nutrient': 200,
-  'Lumina Extract': 150, 'Nano Spores': 200, 'Void Essence': 300,
-  'Quantum Serum': 500, 'Nano Coating': 600, 'Void Crystal': 1000,
-};
-
-const RESOURCE_IMAGES: Record<string, string> = {
-  'Raw Lettuce': '/images/hydro-lettuce.png',
-  'Raw Starch': '/images/rad-potato.png',
-  'Raw Flour Base': '/images/synthetic-wheat.png',
-  'Raw Paste': '/images/neon-tomato.png',
-  'Glow Berry Batch': '/images/glow-berry.png',
-  'Lumina Extract': '/images/bio-lumina-fruit.svg',
-  'Nano Spores': '/images/nano-orchid.svg',
-  'Void Essence': '/images/void-melon.svg',
-};
+const { BASE_PRICES, RESOURCE_IMAGES, INITIAL_DEMAND_MIN, INITIAL_DEMAND_MAX, DRIFT_COEFFICIENT, VOLATILITY, DEMAND_MIN, DEMAND_MAX, SELL_DEMAND_PENALTY } = MARKET_CONFIG;
 
 interface MarketSystemProps {
   inventory: Record<string, number>;
@@ -50,7 +36,7 @@ const MarketSystem: React.FC<MarketSystemProps> = ({
   const { t } = useLanguage();
   const [demand, setDemand] = useState<Record<string, number>>(() => {
     const d: Record<string, number> = {};
-    Object.keys(BASE_PRICES).forEach(k => d[k] = 0.8 + Math.random() * 0.4);
+    Object.keys(BASE_PRICES).forEach(k => d[k] = INITIAL_DEMAND_MIN + Math.random() * (INITIAL_DEMAND_MAX - INITIAL_DEMAND_MIN));
     return d;
   });
 
@@ -66,12 +52,12 @@ const MarketSystem: React.FC<MarketSystemProps> = ({
       setDemand(prev => {
         const next = { ...prev };
         Object.keys(next).forEach(k => {
-          const drift = (1.0 - next[k]) * 0.1;
-          next[k] = Math.max(0.3, Math.min(3.0, next[k] + drift + (Math.random() - 0.5) * 0.05));
+          const drift = (1.0 - next[k]) * DRIFT_COEFFICIENT;
+          next[k] = Math.max(DEMAND_MIN, Math.min(DEMAND_MAX, next[k] + drift + (Math.random() - 0.5) * VOLATILITY));
         });
         return next;
       });
-    }, 5000); // Hızlı borsa takibi için 5 saniyeye düşürdüm
+    }, MARKET_REFRESH_INTERVAL_MS);
     return () => clearInterval(interval);
   }, [demand]);
 
@@ -80,7 +66,7 @@ const MarketSystem: React.FC<MarketSystemProps> = ({
   const handleSell = (resource: string, amount: number) => {
     const price = Math.round(BASE_PRICES[resource] * demand[resource]);
     onSell(resource, amount, price * amount);
-    setDemand(prev => ({ ...prev, [resource]: Math.max(0.3, prev[resource] - 0.05) }));
+    setDemand(prev => ({ ...prev, [resource]: Math.max(DEMAND_MIN, prev[resource] - SELL_DEMAND_PENALTY) }));
     setSelectedResource(null);
     setSliderValue(1);
   };
@@ -161,11 +147,11 @@ const MarketSystem: React.FC<MarketSystemProps> = ({
       />
 
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
+      <div className="flex items-center justify-between px-2 py-1 bg-gradient-to-r from-[#00f3ff]/5 to-[#0088ff]/5 rounded border border-[#00f3ff]/5 backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
-          <h3 className="font-mono text-[12px] text-[#00f3ff] uppercase tracking-wider font-bold">Envanter</h3>
-          <span className="font-mono text-[10px] text-[#849495] bg-[#0e0e0f]/60 px-2 py-1 rounded border border-white/5">
+          <div className="w-1 h-4 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
+          <h3 className="font-mono text-[11px] text-[#00f3ff] uppercase tracking-wider font-bold">Envanter</h3>
+          <span className="font-mono text-[9px] text-[#849495] bg-[#0e0e0f]/60 px-1.5 py-0.5 rounded border border-white/5">
             {sellableItems.length} Kalem
           </span>
         </div>
@@ -316,7 +302,7 @@ const MarketSystem: React.FC<MarketSystemProps> = ({
               {/* Modal Footer */}
               <div className="p-4 border-t border-white/10 bg-[#0a0a0b]/80">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[8px] text-[#849495] uppercase">Sistem Güncelleme: 5s</span>
+                  <span className="font-mono text-[8px] text-[#849495] uppercase">Sistem Güncelleme: {MARKET_REFRESH_INTERVAL_MS / 1000}s</span>
                   <button onClick={() => setIsTableOpen(false)}
                     className="px-6 py-2 bg-[#00f3ff] text-neutral-950 font-mono text-[10px] font-bold uppercase rounded-lg shadow-[0_0_15px_rgba(0,243,255,0.2)] active:scale-95 transition-all cursor-pointer">
                     Kapat

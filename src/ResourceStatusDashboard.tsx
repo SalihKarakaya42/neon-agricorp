@@ -273,7 +273,7 @@ const ResourceStatusDashboard: React.FC<ResourceStatusDashboardProps> = ({
                         <div className="relative w-full aspect-square rounded-lg overflow-hidden border border-white/10 hover:border-[#00f3ff]/50 transition-all hover:shadow-[0_0_12px_rgba(0,243,255,0.3)]">
                           {/* Ürün Resmi - Full Grid */}
                           {imgMap[res] ? (
-                            <img src={imgMap[res]} alt="" className="w-full h-full object-cover" />
+                            <img src={imgMap[res]} alt="" loading="lazy" decoding="async" draggable={false} className="w-full h-full object-cover user-asset" />
                           ) : (
                             <div className="w-full h-full bg-[#0e0e0f] flex items-center justify-center text-3xl">📦</div>
                           )}

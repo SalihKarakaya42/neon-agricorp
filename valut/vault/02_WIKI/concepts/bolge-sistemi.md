@@ -2,8 +2,8 @@
 title: "Bölge Sistemi"
 tags: [concept, active]
 created: 2026-05-24
-updated: 2026-05-24
-sources: [[01_RAW/domains/neon-agricorp/FarmSystem.tsx]]
+updated: 2026-06-04
+sources: [[01_RAW/domains/neon-agricorp/FarmSystem.tsx]], [[01_RAW/domains/neon-agricorp/src/constants/districtsData.ts]]
 status: active
 ---
 

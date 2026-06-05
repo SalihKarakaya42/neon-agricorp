@@ -2,6 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n';
 import { Timer, AlertTriangle, Factory, Droplet, Zap } from 'lucide-react';
+import { useFactoryStore } from './store/factoryStore';
+import { FactoryJobSnapshot } from './saveService';
+import { syncWithFallback } from './syncService';
 
 interface ProductionChain {
   id: string; name: string; description: string;
@@ -15,6 +18,7 @@ interface ProductionChain {
 interface ProductionJob {
   id: string;
   chainId: string;
+  recipeName: string;
   timeStarted: number;
   processingTime: number;
   outputResource: string;
@@ -82,35 +86,29 @@ const CROP_IMAGES: Record<string, string> = {
 
 const resourceImage = (r: string) => CROP_IMAGES[r] || FACTORY_IMAGES[r] || '';
 
-const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEnergy: _currentEnergy, onWaterChange, onEnergyChange: _onEnergyChange, currentCredits, currentInventory, onInventoryChange, onCreditsChange, onFactoryEnergyConsumptionReport, isEnergyCritical, onFertilizerAdd }) => {
+const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEnergy: _currentEnergy, onWaterChange, onEnergyChange: _onEnergyChange, currentCredits, currentInventory, onInventoryChange, onCreditsChange, onFactoryEnergyConsumptionReport, isEnergyCritical, userId, onFertilizerAdd }) => {
   const { t } = useLanguage();
   const tname = (key: string) => t(`productionChains.${key}`) || key;
   const tcrop = (key: string) => t(`crops.${key}`) || key;
 
-  const [jobs, setJobs] = useState<ProductionJob[]>(() => {
-    try {
-      const saved = localStorage.getItem(LS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as ProductionJob[];
-        return parsed.map(j => ({
-          ...j,
-          isReady: j.isReady || (Date.now() - j.timeStarted) / 1000 >= j.processingTime,
-        }));
-      }
-    } catch {}
-    return [];
-  });
+  const rawJobs = useFactoryStore(state => state.jobs);
+  const jobs = Array.isArray(rawJobs) ? rawJobs : [];
+  const setJobs = useFactoryStore(state => state.setJobs);
+  const addJob = useFactoryStore(state => state.addJob);
+  const removeJob = useFactoryStore(state => state.removeJob);
 
-  useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify(jobs));
-  }, [jobs]);
+  // useEffect(() => {
+  //   localStorage.setItem(LS_KEY, JSON.stringify(jobs)); // Artık global store yönetiyor
+  // }, [jobs]);
 
   const [selectedChain, setSelectedChain] = useState<ProductionChain | null>(null);
   const [startQty, setStartQty] = useState(1);
 
   const totalEnergyDraw = useMemo(() => {
     if (isEnergyCritical) return 0;
-    return jobs.filter(j => !j.isReady).reduce((t, j) => {
+    const storeJobs = useFactoryStore.getState().jobs;
+    const safeJobs = Array.isArray(storeJobs) ? storeJobs : [];
+    return safeJobs.filter(j => !j.isReady).reduce((t, j) => {
       const chain = PRODUCTION_CHAINS.find(c => c.id === j.chainId);
       return t + (chain ? chain.baseEnergyDraw : 0);
     }, 0);
@@ -120,13 +118,20 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setJobs(prev => prev.map(j => {
+      const currentStoreJobs = useFactoryStore.getState().jobs;
+      const safeJobs = Array.isArray(currentStoreJobs) ? currentStoreJobs : [];
+      const updatedJobs = safeJobs.map(j => {
         if (j.isReady) return j;
         if (isEnergyCritical) return j;
         const elapsed = (Date.now() - j.timeStarted) / 1000;
         if (elapsed >= j.processingTime) return { ...j, isReady: true };
         return j;
-      }));
+      });
+
+      // Sadece değişiklik varsa güncelle
+      if (JSON.stringify(updatedJobs) !== JSON.stringify(safeJobs)) {
+        useFactoryStore.getState().setJobs(updatedJobs);
+      }
     }, 1000);
     return () => clearInterval(interval);
   }, [isEnergyCritical]);
@@ -153,15 +158,22 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
   };
 
   const startProduction = (chain: ProductionChain, qty: number) => {
-    if (isEnergyCritical) return;
+    console.log("DEBUG: userId in startProduction:", userId);
+    if (isEnergyCritical) {
+      console.log("DEBUG: startProduction blocked by isEnergyCritical");
+      return;
+    }
     const canAffordAll = chain.inputResources.every(r => canAffordResource(r.resource, r.amount * qty));
-    if (!canAffordAll) return;
-
-    deductResources(chain, qty);
+    if (!canAffordAll) {
+      console.log("DEBUG: startProduction blocked by canAffordAll = false");
+      return;
+    }
+    console.log("DEBUG: startProduction proceeding with:", chain.id, qty);
 
     const newJobs: ProductionJob[] = Array.from({ length: qty }, (_, i) => ({
       id: `${chain.id}-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
       chainId: chain.id,
+      recipeName: chain.name, // <-- Snapshot ile uyumlu olması için ekledim
       timeStarted: Date.now(),
       processingTime: chain.processingTime,
       outputResource: chain.outputResource.resource,
@@ -169,7 +181,32 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
       isReady: false,
       batchCount: 1,
     }));
-    setJobs(prev => [...prev, ...newJobs]);
+
+    // Backend'in beklediği format
+    const inputs: Record<string, number> = {};
+    chain.inputResources.forEach(r => inputs[r.resource] = (inputs[r.resource] || 0) + r.amount * qty);
+
+    const waterAmount = chain.inputResources.find(r => r.resource === 'Water')?.amount ?? 0;
+    const waterCost = waterAmount * qty;
+    const energyCost = chain.baseEnergyDraw * qty;
+
+    syncWithFallback(
+      'start-factory',
+      {
+        userId,
+        recipeName: chain.id,
+        inputs,
+        waterCost,
+        energyCost,
+        newJobs
+      },
+      () => {
+        deductResources(chain, qty);
+        useFactoryStore.getState().setJobs([...useFactoryStore.getState().jobs, ...newJobs]);
+      },
+      () => console.error("Fabrika üretimi sunucuya kaydedilemedi.")
+    );
+
     setSelectedChain(null);
     setStartQty(1);
   };
@@ -190,11 +227,13 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
       newInv[output.resource] = (newInv[output.resource] || 0) + output.amount;
     }
     onInventoryChange(newInv);
-    setJobs(prev => prev.filter(j => j.id !== jobId));
+    setJobs(jobs.filter(j => j.id !== jobId));
   };
 
   const collectAll = () => {
-    const ready = jobs.filter(j => j.isReady);
+    const storeJobs = useFactoryStore.getState().jobs;
+    const safeJobs = Array.isArray(storeJobs) ? storeJobs : [];
+    const ready = safeJobs.filter(j => j.isReady);
     if (ready.length === 0) return;
     const newInv = { ...currentInventory };
     let fertilizerGained = 0;
@@ -214,7 +253,7 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
     });
     onInventoryChange(newInv);
     if (fertilizerGained > 0) onFertilizerAdd?.(fertilizerGained);
-    setJobs(prev => prev.filter(j => !j.isReady));
+    setJobs(jobs.filter(j => !j.isReady));
   };
 
   const readyCount = jobs.filter(j => j.isReady).length;
@@ -361,7 +400,7 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
       {/* Production Chains */}
       <section className="flex flex-col gap-3">
         {/* Header */}
-        <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
+        <div className="flex items-center gap-2 px-2 py-1 bg-gradient-to-r from-[#00f3ff]/5 to-[#0088ff]/5 rounded border border-[#00f3ff]/5 w-full">
           <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
           <h3 className="font-mono text-[12px] text-[#00f3ff] uppercase tracking-wider font-bold">Üretim Zincirleri</h3>
         </div>
@@ -587,9 +626,16 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
                   className="flex-1 py-2 border border-white/10 text-[#849495] font-mono text-[9px] uppercase rounded cursor-pointer active:scale-95">
                   İPTAL
                 </button>
-                <button onClick={() => startProduction(selectedChain, startQty)}
-                  disabled={isEnergyCritical || !selectedChain.inputResources.every(r => canAffordResource(r.resource, r.amount * startQty))}
-                  className="flex-1 py-2 bg-[#00f3ff] text-neutral-950 font-mono text-[9px] font-bold uppercase rounded cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
+                <button onClick={() => {
+                  console.log("DEBUG: Button clicked, starting production for:", selectedChain.id);
+                  startProduction(selectedChain, startQty);
+                }}
+                  disabled={isEnergyCritical}
+                  className={`flex-1 py-2 font-mono text-[9px] font-bold uppercase rounded cursor-pointer active:scale-95 transition-all ${
+                    isEnergyCritical
+                      ? 'bg-neutral-800 text-[#3a494b] cursor-not-allowed opacity-50'
+                      : 'bg-[#00f3ff] text-neutral-950 shadow-[0_0_15px_rgba(0,243,255,0.3)] hover:shadow-[0_0_20px_rgba(0,243,255,0.5)]'
+                  }`}>
                   {startQty} ADET ÜRET
                 </button>
               </div>

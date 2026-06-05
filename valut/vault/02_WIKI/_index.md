@@ -1,7 +1,7 @@
 ---
 title: "Wiki Index"
 created: 2026-05-24
-updated: 2026-05-25
+updated: 2026-06-04
 tags: [meta, index]
 ---
 
@@ -38,11 +38,18 @@ Temel oyun mekaniklerinin detaylı açıklamaları:
 *Toplam konsept: 8*
 *Toplam makale: 0*
 *Toplam referans: 0*
-*Son güncelleme: 2026-05-25*
+*Son güncelleme: 2026-06-04*
 
 ---
 
 ## Son Güncellemeler
+
+**2026-06-04**: Hardcoded Veri Ayrıştırma
+- `src/constants/cropsData.ts` oluşturuldu: 5 temel + 3 tier 4 ürünü JSON/Wiki uyumlu sabitler olarak taşındı
+- `src/constants/districtsData.ts` oluşturuldu: 5 bölge, 4 grid isimleri ve kilit açma maliyetleri tek kaynaktan yönetiliyor
+- `src/constants/researchData.json` oluşturuldu: 11 temel araştırma + grid genişletme şablonu JSON'a taşındı
+- `src/FarmSystem.tsx` ve `src/DistrictSystem.tsx` yeni modülleri tüketir hâle getirildi
+- Veri envanteri raporu: `[[03_OUTPUTS/reports/game-mechanics-inventory]]`
 
 **2026-05-25**: Posa/Gübre Sistemi
 - Fabrika üretim zincirlerine Posa yan ürünü eklendi (her üretim posa çıkarır)

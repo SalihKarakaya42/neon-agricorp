@@ -1,7 +1,7 @@
 ---
 title: "Backlink Map"
 created: 2026-05-24
-updated: 2026-05-25
+updated: 2026-06-04
 tags: [meta, index]
 ---
 
@@ -26,6 +26,14 @@ ResearchSystem.tsx → arastirma-sistemi
 EnergySystem.tsx → enerji-sistemi
 WaterSystem.tsx → su-sistemi
 GameLoop.tsx → enerji-sistemi, su-sistemi (merkezi tick yönetimi)
+
+constants → WIKI:
+src/constants/cropsData.ts → ciftlik-urunleri
+src/constants/districtsData.ts → bolge-sistemi
+src/constants/researchData.json → arastirma-sistemi
+
+OUTPUTS → WIKI:
+03_OUTPUTS/reports/game-mechanics-inventory.md → ciftlik-urunleri, bolge-sistemi, arastirma-sistemi
 ```
 
 ## Seviye Mekanikler (2026-05-24 eklendi)

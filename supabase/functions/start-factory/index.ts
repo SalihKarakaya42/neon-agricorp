@@ -13,9 +13,9 @@ serve(async (req: Request) => {
   }
 
   try {
-    const { userId, recipeName, inputs, waterCost, energyCost } = await req.json()
+    const { userId, recipeName, inputs, waterCost, energyCost, newJobs } = await req.json()
 
-    if (!userId || !recipeName || !inputs) {
+    if (!userId || !recipeName || !inputs || !newJobs) {
       return new Response(JSON.stringify({ error: 'Missing required fields' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
     }
 
@@ -26,7 +26,7 @@ serve(async (req: Request) => {
 
     let { data: player } = await supabase
       .from('player_data')
-      .select('water, energy, inventory')
+      .select('water, energy, inventory, factory_jobs')
       .eq('id', userId)
       .single()
 
@@ -56,12 +56,17 @@ serve(async (req: Request) => {
       if (inventory[res] <= 0) delete inventory[res]
     }
 
+    // Mevcut factory_jobs'u al
+    const currentJobs = player.factory_jobs || [];
+    const updatedJobs = [...currentJobs, ...newJobs];
+
     const { error: updateError } = await supabase
       .from('player_data')
       .update({
         water: Number(player.water) - waterCost,
         energy: Number(player.energy) - energyCost,
         inventory,
+        factory_jobs: updatedJobs,
         last_saved: new Date().toISOString(),
       })
       .eq('id', userId)

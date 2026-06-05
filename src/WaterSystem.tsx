@@ -1,5 +1,6 @@
 import { useLanguage } from './i18n';
 import { Droplets } from 'lucide-react';
+import { WATER_LEAKAGE_PER_SEC } from './constants/gameConfig';
 
 interface WaterSystemProps {
   currentWater: number;
@@ -12,8 +13,7 @@ interface WaterSystemProps {
 const WaterSystem: React.FC<WaterSystemProps> = ({ currentWater, totalConsumption, pumpPower, waterEfficiency, maxWater }) => {
   const { t } = useLanguage();
   const initialEfficiency = 1.0;
-  const leakage = 2;
-  const netRate = (pumpPower * initialEfficiency * waterEfficiency) - leakage - totalConsumption;
+  const netRate = (pumpPower * initialEfficiency * waterEfficiency) - WATER_LEAKAGE_PER_SEC - totalConsumption;
   const tankPct = Math.min(100, Math.round((currentWater / maxWater) * 100));
   const isLow = currentWater < 50;
 

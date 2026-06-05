@@ -1,5 +1,6 @@
 import { useLanguage } from './i18n';
 import { Zap } from 'lucide-react';
+import { LEVEL_THRESHOLDS } from './constants/gameConfig';
 
 interface EnergySystemProps {
   currentEnergy: number;
@@ -12,7 +13,7 @@ const EnergySystem: React.FC<EnergySystemProps> = ({ currentEnergy, totalConsump
   const { t } = useLanguage();
   const netRate = baseProduction - totalConsumption;
   const pct = Math.min(100, Math.round((currentEnergy / maxEnergy) * 100));
-  const isLow = currentEnergy < maxEnergy * 0.1;
+  const isLow = currentEnergy < maxEnergy * LEVEL_THRESHOLDS.CRITICAL;
 
   return (
     <div className="glass-panel rounded-xl p-3.5 flex items-center gap-3 border-l-2 border-l-yellow-500">

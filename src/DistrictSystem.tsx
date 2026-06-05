@@ -1,15 +1,6 @@
 import { useLanguage } from './i18n';
 import { MapPin, KeyRound } from 'lucide-react';
-
-interface District { id: string; name: string; bonus: string; bonusStat: string; bonusValue: number; cost: number; }
-
-const ALL_DISTRICTS: District[] = [
-  { id: 'humid-cave', name: 'Humid Cave', bonus: '+Su Verimi', bonusStat: 'waterEfficiency', bonusValue: 0.2, cost: 2000 },
-  { id: 'reactor-zone', name: 'Reactor Zone', bonus: '+Enerji Üretimi', bonusStat: 'baseEnergyProduction', bonusValue: 5, cost: 4000 },
-  { id: 'abandoned-lab', name: 'Abandoned Lab', bonus: '+Araştırma Hızı', bonusStat: 'researchSpeed', bonusValue: 0.15, cost: 8000 },
-  { id: 'toxic-layer', name: 'Toxic Layer', bonus: 'Nadir Mutasyon', bonusStat: 'rareDropChance', bonusValue: 0.1, cost: 15000 },
-  { id: 'megacorp-ruins', name: 'MegaCorp Ruins', bonus: 'Yüksek Risk/Ödül', bonusStat: 'blackMarketAccess', bonusValue: 1, cost: 30000 },
-];
+import { ALL_DISTRICTS, District } from './constants/districtsData';
 
 interface DistrictSystemProps { credits: number; onDistrictUnlock: (districtId: string, stat: string, value: number, cost: number) => void; unlockedDistricts: string[]; }
 
@@ -33,9 +24,9 @@ const DistrictSystem: React.FC<DistrictSystemProps> = ({ credits, onDistrictUnlo
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
-        <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
-        <h3 className="font-mono text-[12px] text-[#00f3ff] uppercase tracking-wider font-bold">{t('district.title')}</h3>
+      <div className="flex items-center gap-2 px-2 py-1 bg-gradient-to-r from-[#00f3ff]/5 to-[#0088ff]/5 rounded border border-[#00f3ff]/5 backdrop-blur-sm">
+        <div className="w-1 h-4 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
+        <h3 className="font-mono text-[11px] text-[#00f3ff] uppercase tracking-wider font-bold">{t('district.title')}</h3>
       </div>
 
       <div className="flex flex-col gap-2">

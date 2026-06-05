@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n';
 import { Timer, AlertTriangle, Factory, Droplet, Zap } from 'lucide-react';
+import { useFactoryStore } from './store/factoryStore';
+import { FactoryJobSnapshot } from './saveService';
 
 interface ProductionChain {
   id: string; name: string; description: string;
@@ -87,30 +89,23 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
   const tname = (key: string) => t(`productionChains.${key}`) || key;
   const tcrop = (key: string) => t(`crops.${key}`) || key;
 
-  const [jobs, setJobs] = useState<ProductionJob[]>(() => {
-    try {
-      const saved = localStorage.getItem(LS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as ProductionJob[];
-        return parsed.map(j => ({
-          ...j,
-          isReady: j.isReady || (Date.now() - j.timeStarted) / 1000 >= j.processingTime,
-        }));
-      }
-    } catch {}
-    return [];
-  });
+  const jobs = useFactoryStore(state => state.jobs);
+  const setJobs = useFactoryStore(state => state.setJobs);
+  const addJob = useFactoryStore(state => state.addJob);
+  const removeJob = useFactoryStore(state => state.removeJob);
 
-  useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify(jobs));
-  }, [jobs]);
+  // useEffect(() => {
+  //   localStorage.setItem(LS_KEY, JSON.stringify(jobs)); // Artık global store yönetiyor
+  // }, [jobs]);
 
   const [selectedChain, setSelectedChain] = useState<ProductionChain | null>(null);
   const [startQty, setStartQty] = useState(1);
 
   const totalEnergyDraw = useMemo(() => {
     if (isEnergyCritical) return 0;
-    return jobs.filter(j => !j.isReady).reduce((t, j) => {
+    const storeJobs = useFactoryStore.getState().jobs;
+    const safeJobs = Array.isArray(storeJobs) ? storeJobs : [];
+    return safeJobs.filter(j => !j.isReady).reduce((t, j) => {
       const chain = PRODUCTION_CHAINS.find(c => c.id === j.chainId);
       return t + (chain ? chain.baseEnergyDraw : 0);
     }, 0);
@@ -194,7 +189,9 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
   };
 
   const collectAll = () => {
-    const ready = jobs.filter(j => j.isReady);
+    const storeJobs = useFactoryStore.getState().jobs;
+    const safeJobs = Array.isArray(storeJobs) ? storeJobs : [];
+    const ready = safeJobs.filter(j => j.isReady);
     if (ready.length === 0) return;
     const newInv = { ...currentInventory };
     let fertilizerGained = 0;
@@ -217,8 +214,10 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
     setJobs(prev => prev.filter(j => !j.isReady));
   };
 
-  const readyCount = jobs.filter(j => j.isReady).length;
-  const activeCount = jobs.length;
+  const storeJobsCount = useFactoryStore.getState().jobs;
+  const safeJobsCount = Array.isArray(storeJobsCount) ? storeJobsCount : [];
+  const readyCount = safeJobsCount.filter(j => j.isReady).length;
+  const activeCount = safeJobsCount.length;
 
   const getProgress = (job: ProductionJob) => {
     const elapsed = (Date.now() - job.timeStarted) / 1000;
@@ -361,7 +360,7 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
       {/* Production Chains */}
       <section className="flex flex-col gap-3">
         {/* Header */}
-        <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#00f3ff]/10 to-[#0088ff]/10 rounded-lg border border-[#00f3ff]/20 backdrop-blur-sm">
+        <div className="flex items-center gap-2 px-2 py-1 bg-gradient-to-r from-[#00f3ff]/5 to-[#0088ff]/5 rounded border border-[#00f3ff]/5 w-full">
           <div className="w-1 h-6 bg-gradient-to-b from-[#00f3ff] to-[#0088ff] rounded-full" />
           <h3 className="font-mono text-[12px] text-[#00f3ff] uppercase tracking-wider font-bold">Üretim Zincirleri</h3>
         </div>
@@ -587,7 +586,10 @@ const FactorySystem: React.FC<FactorySystemProps> = ({ currentWater, currentEner
                   className="flex-1 py-2 border border-white/10 text-[#849495] font-mono text-[9px] uppercase rounded cursor-pointer active:scale-95">
                   İPTAL
                 </button>
-                <button onClick={() => startProduction(selectedChain, startQty)}
+                <button onClick={() => {
+                  console.log("DEBUG: Factory startProduction clicked for chain:", selectedChain.id);
+                  startProduction(selectedChain, startQty);
+                }}
                   disabled={isEnergyCritical || !selectedChain.inputResources.every(r => canAffordResource(r.resource, r.amount * startQty))}
                   className="flex-1 py-2 bg-[#00f3ff] text-neutral-950 font-mono text-[9px] font-bold uppercase rounded cursor-pointer active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed">
                   {startQty} ADET ÜRET

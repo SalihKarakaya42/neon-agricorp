@@ -43,6 +43,7 @@ export async function syncWithFallback<T = unknown>(
   body: Record<string, unknown>,
   optimisticUpdate: () => void,
   rollbackUpdate: () => void,
+  mergeServerData?: (data: T) => void,
 ): Promise<SyncResult<T>> {
   // Optimistic update
   optimisticUpdate();
@@ -54,6 +55,11 @@ export async function syncWithFallback<T = unknown>(
     // Server failed, rollback
     rollbackUpdate();
     return result;
+  }
+
+  // Server succeeded, merge server data if provided
+  if (mergeServerData && result.serverData) {
+    mergeServerData(result.serverData);
   }
 
   return result;

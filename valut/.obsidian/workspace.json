@@ -11,10 +11,14 @@
             "id": "33ec450f3891e50c",
             "type": "leaf",
             "state": {
-              "type": "empty",
-              "state": {},
+              "type": "markdown",
+              "state": {
+                "file": "vault/02_WIKI/concepts/_index.md",
+                "mode": "source",
+                "source": false
+              },
               "icon": "lucide-file",
-              "title": "Yeni sekme"
+              "title": "_index"
             }
           }
         ]

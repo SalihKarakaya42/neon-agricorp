@@ -79,7 +79,10 @@ const HexShellHeader: React.FC<HexShellHeaderProps> = ({
             <img
               src={`/images/avatars/avatar-${avatarId}.svg`}
               alt="avatar"
-              className="w-full h-full object-cover rounded-full"
+              loading="eager"
+              decoding="async"
+              draggable={false}
+              className="w-full h-full object-cover rounded-full user-asset"
             />
           </div>
         </div>

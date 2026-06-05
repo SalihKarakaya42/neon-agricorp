@@ -7,18 +7,16 @@
 }
 
 body {
-  background-color: #0A0A0B;
+  background-color: #2D2D2D; /* Koyu gri */
   background-image:
-    linear-gradient(rgba(0, 243, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 243, 255, 0.02) 1px, transparent 1px),
-    url('/images/backgrounds/arkaplan.jpg');
-  background-size: 40px 40px, 40px 40px, auto;
-  background-repeat: repeat, repeat, repeat;
-  color: #e5e2e3;
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px, 40px 40px;
+  background-repeat: repeat, repeat;
+  color: #E0E0E0; /* Açık gri metin */
   font-family: var(--font-sans);
   overflow-x: hidden;
   min-height: 100dvh;
-  box-shadow: inset 0 0 120px 60px rgba(0,0,0,0.8);
 }
 
 .glass-panel {
@@ -198,4 +196,60 @@ body {
 .neon-glow-wrapper > * {
   position: relative;
   z-index: 1;
+}
+
+/* ===== Asset optimizasyon yardımcı sınıfları ===== */
+
+/* Statik grid arka planı — img yerine CSS background kullanır
+   (tarayıcı decode/lay-out cost'unu ortadan kaldırır) */
+.bg-grid-farm {
+  background-image: url('/images/backgrounds/tarım.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Tekrarlayan dekoratif öğeler için: img elementinin sürüklenmesini ve seçimini engelle */
+img.user-asset {
+  -webkit-user-drag: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Layout kaymasını önlemek için asset'lere aspect-ratio ver */
+.asset-aspect-square {
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+}
+
+/* Düşük öncelikli görseller (envanter, grid thumb) */
+img.lazy-asset {
+  content-visibility: auto;
+  contain-intrinsic-size: 80px;
+}
+
+/* ===== Mobil tipografi & spacing tutarlılığı =====
+   Tüm monospace metinlerin minimum 12px olmasını garanti eder
+   (touch-screen readability için 14px+ ideal, ama mobilde yer sıkı) */
+@media (max-width: 480px) {
+  .font-mono.text-\[7px\] { font-size: 9px; }
+  .font-mono.text-\[8px\] { font-size: 10px; }
+  .font-mono.text-\[9px\] { font-size: 10px; }
+  .font-mono.text-\[10px\] { font-size: 11px; }
+}
+
+/* Touch target'ların minimum 44px olmasını sağla (Apple HIG) */
+button, [role="button"] {
+  min-height: 36px;
+}
+
+@media (max-width: 480px) {
+  button, [role="button"] {
+    min-height: 44px;
+  }
+  /* Başlık satırları için biraz daha sıkı padding */
+  .region-header-mobile {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
 }

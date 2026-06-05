@@ -2,8 +2,8 @@
 title: "Çiftlik Ürünleri"
 tags: [concept, active]
 created: 2026-05-24
-updated: 2026-05-25
-sources: [[01_RAW/domains/neon-agricorp/FarmSystem.tsx]]
+updated: 2026-06-04
+sources: [[01_RAW/domains/neon-agricorp/FarmSystem.tsx]], [[01_RAW/domains/neon-agricorp/src/constants/cropsData.ts]]
 status: active
 ---
 

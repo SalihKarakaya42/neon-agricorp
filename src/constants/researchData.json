@@ -1,0 +1,124 @@
+{
+  "version": "2026-06-04",
+  "source": "[[02_WIKI/concepts/arastirma-sistemi]]",
+  "baseResearch": [
+    {
+      "id": "agri-1",
+      "name": "Hidroponik Verimlilik I",
+      "category": "Agriculture",
+      "baseCost": 500,
+      "unlocks": { "stat": "farmCropGrowthSpeed", "value": 0.1 },
+      "image": "/images/research/hydroponic.svg",
+      "inputResources": [{ "resource": "Raw Lettuce", "amount": 3 }]
+    },
+    {
+      "id": "water-1",
+      "name": "Derin Kuyu Pompası I",
+      "category": "Water",
+      "baseCost": 800,
+      "unlocks": { "stat": "pumpPower", "value": 2 },
+      "image": "/images/research/well-pump.svg",
+      "inputResources": [{ "resource": "Raw Starch", "amount": 3 }]
+    },
+    {
+      "id": "energy-1",
+      "name": "Temel Reaktör Çekirdeği I",
+      "category": "Energy",
+      "baseCost": 1000,
+      "unlocks": { "stat": "baseEnergyProduction", "value": 5 },
+      "image": "/images/research/reactor-core.svg",
+      "inputResources": [{ "resource": "Raw Flour Base", "amount": 2 }]
+    },
+    {
+      "id": "water-2",
+      "name": "Hidroponik Su Yönetimi I",
+      "category": "Water",
+      "baseCost": 1500,
+      "unlocks": { "stat": "waterEfficiency", "value": 0.1 },
+      "image": "/images/research/water-mgmt.svg",
+      "inputResources": [{ "resource": "Raw Paste", "amount": 5 }]
+    },
+    {
+      "id": "energy-2",
+      "name": "Kapasitör Bankası V1",
+      "category": "Energy",
+      "baseCost": 2000,
+      "unlocks": { "stat": "maxEnergyCapacity", "value": 500 },
+      "image": "/images/research/capacitor.svg",
+      "inputResources": [{ "resource": "Glow Berry Batch", "amount": 3 }]
+    },
+    {
+      "id": "district-1",
+      "name": "Jeotermal Bağlantı",
+      "category": "Energy",
+      "baseCost": 3500,
+      "unlocks": { "stat": "baseEnergyProduction", "value": 10 },
+      "image": "/images/research/geothermal.svg",
+      "inputResources": [{ "resource": "Flour Pack", "amount": 3 }, { "resource": "Potato Starch", "amount": 2 }]
+    },
+    {
+      "id": "agri-2",
+      "name": "Laboratuvar Sistemleri",
+      "category": "Agriculture",
+      "baseCost": 4000,
+      "unlocks": { "stat": "tier3CropUnlock", "value": 1 },
+      "image": "/images/research/laboratory.svg",
+      "inputResources": [{ "resource": "Flour Pack", "amount": 5 }, { "resource": "Nutrient Dough", "amount": 3 }]
+    },
+    {
+      "id": "agri-3",
+      "name": "Genişletilmiş Sektörler I",
+      "category": "Agriculture",
+      "baseCost": 6000,
+      "unlocks": { "stat": "podCapacity", "value": 4 },
+      "image": "/images/research/expansion.svg",
+      "inputResources": [{ "resource": "Cyber Pizza", "amount": 2 }, { "resource": "Refined Gel", "amount": 3 }],
+      "prerequisites": ["agri-2"]
+    },
+    {
+      "id": "agri-4",
+      "name": "Genetik Mühendisliği",
+      "category": "Agriculture",
+      "baseCost": 20000,
+      "unlocks": { "stat": "tier4CropUnlock", "value": 1 },
+      "image": "/images/research/genetic.svg",
+      "inputResources": [{ "resource": "Quantum Core", "amount": 3 }, { "resource": "Crystalized Nutrient", "amount": 2 }]
+    },
+    {
+      "id": "district-2",
+      "name": "Kazı Protokolü I",
+      "category": "District",
+      "baseCost": 5000,
+      "unlocks": { "stat": "unlockedT3Factories", "value": 1 },
+      "image": "/images/research/excavation.svg",
+      "inputResources": [{ "resource": "Cyber Pizza", "amount": 5 }, { "resource": "Nutrient Dough", "amount": 5 }]
+    },
+    {
+      "id": "prestige-1",
+      "name": "Medeniyet Taslağı",
+      "category": "District",
+      "baseCost": 15000,
+      "unlocks": { "stat": "unlockedPrestige", "value": 1 },
+      "image": "/images/research/blueprint.svg",
+      "inputResources": [{ "resource": "Quantum Core", "amount": 3 }, { "resource": "Refined Gel", "amount": 5 }]
+    }
+  ],
+  "gridExpansionTemplate": {
+    "category": "Agriculture",
+    "image": "/images/research/expansion.svg",
+    "tiers": [
+      { "level": 1, "baseCost": 2000, "capacity": 5,  "prerequisite": null },
+      { "level": 2, "baseCost": 3000, "capacity": 6,  "prerequisite": "previous-1" },
+      { "level": 3, "baseCost": 4000, "capacity": 7,  "prerequisite": "previous-2" },
+      { "level": 4, "baseCost": 5000, "capacity": 8,  "prerequisite": "previous-3" },
+      { "level": 5, "baseCost": 8000, "capacity": 10, "prerequisite": "previous-4" }
+    ],
+    "regions": [
+      { "id": "humid-cave",      "inputResource": "Raw Lettuce",      "previousRegion": null },
+      { "id": "reactor-zone",    "inputResource": "Raw Starch",       "previousRegion": "humid-cave" },
+      { "id": "abandoned-lab",   "inputResource": "Raw Flour Base",   "previousRegion": "reactor-zone" },
+      { "id": "toxic-layer",     "inputResource": "Raw Paste",        "previousRegion": "abandoned-lab" },
+      { "id": "megacorp-ruins",  "inputResource": "Glow Berry Batch", "previousRegion": "toxic-layer" }
+    ]
+  }
+}
